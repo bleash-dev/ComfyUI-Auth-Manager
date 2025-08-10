@@ -17,7 +17,8 @@ class AuthManager:
     def __init__(self):
         # Auth endpoint from environment
         self.auth_endpoint = os.getenv("AUTH_ENDPOINT", "https://your-api.com")
-        self.pod_id = os.getenv("RUNPOD_POD_ID", "unknown")
+        self.pod_id = os.getenv("POD_ID", "unknown")
+        self.pod_user_name = os.getenv("POD_USER_NAME", "unknown")
         
         print(f"Auth Manager: Using auth endpoint: {self.auth_endpoint}")
         print(f"Auth Manager: Pod ID: {self.pod_id}")
@@ -67,29 +68,6 @@ class AuthManager:
             "message": "Authentication state managed by frontend localStorage"
         }
 
-    def _get_current_pod_id(self):
-        """Get current RunPod ID using multiple fallback methods"""
-        # Method 1: Check RunPod-specific environment variable
-        runpod_pod_id = os.getenv("RUNPOD_POD_ID", "")
-        if runpod_pod_id and runpod_pod_id != "unknown":
-            print(f"Auth Manager: Found pod ID from RUNPOD_POD_ID environment variable: {runpod_pod_id}")
-            return runpod_pod_id
-        
-        # Method 2: Check RunPod metadata file
-        try:
-            metadata_file = Path("/runpod-volume/runpod.json")
-            if metadata_file.exists():
-                with open(metadata_file, 'r') as f:
-                    metadata = json.load(f)
-                    pod_id = metadata.get("podId")
-                    if pod_id:
-                        print(f"Auth Manager: Found pod ID from metadata file: {pod_id}")
-                        return pod_id
-        except Exception as e:
-            print(f"Auth Manager: Error reading RunPod metadata file: {e}")
-        
-        print("Auth Manager: Could not determine pod ID, using existing value")
-        return self.pod_id
 
     def _get_hmac_signature(self, payload_data):
         """Generate HMAC signature for secure API calls"""
@@ -122,13 +100,12 @@ class AuthManager:
         try:
             auth_url = f"{self.auth_endpoint}"
             
-            # Get the actual pod ID using the same method as idle-checker
-            actual_pod_id = self._get_current_pod_id()
             
             payload = {
                 "password": password,
-                "runPodId": actual_pod_id,
+                "podId": self.pod_id,
                 "username": username,
+                "userId": self.pod_user_name,
             }
             
             headers = {
